@@ -1,29 +1,95 @@
 local utils = require("heirline.utils")
 local conditions = require("heirline.conditions")
 local icons = require("user.config.icons")
+local status_utils = require("user.plugins.ui.heirline.utils")
 
-local TablineBufnr = {
-    provider = function(self)
-        return tostring(self.bufnr) .. ". "
-    end,
-    hl = "Comment",
+local space = {
+    provider = " "
 }
 
-local TablineFileName = {
-    provider = function(self)
-        local filename = vim.fn.fnamemodify(self.filename, ":t")
-        if self.dupes and self.dupes[filename] then
-            filename = vim.fn.fnamemodify(self.filename, ":h:t") .. "/" .. filename
+local fill = {
+  provider = "%="
+}
+
+---Get the names of all current listed buffers
+---@return table
+local function get_current_filenames()
+    local listed_buffers = vim.tbl_filter(
+        function(bufnr) return vim.bo[bufnr].buflisted and vim.api.nvim_buf_is_loaded(bufnr) end,
+        vim.api.nvim_list_bufs()
+    )
+
+    return vim.tbl_map(vim.api.nvim_buf_get_name, listed_buffers)
+end
+
+---Get unique name for the current buffer
+---@param filename string
+---@param shorten boolean
+---@return string
+local function get_unique_filename(filename, shorten)
+    local filenames = vim.tbl_filter(
+        function(filename_other) return filename_other ~= filename end,
+        get_current_filenames()
+    )
+
+    if shorten then
+        filename = vim.fn.pathshorten(filename)
+        filenames = vim.tbl_map(vim.fn.pathshorten, filenames)
+    end
+
+    -- Reverse filenames in order to compare their names
+    filename = string.reverse(filename)
+    filenames = vim.tbl_map(string.reverse, filenames)
+
+    local index
+
+    -- For every other filename, compare it with the name of the current file char-by-char to
+    -- find the minimum index `i` where the i-th character is different for the two filenames
+    -- After doing it for every filename, get the maximum value of `i`
+    if next(filenames) then
+        index = math.max(unpack(vim.tbl_map(function(filename_other)
+            for i = 1, #filename do
+                -- Compare i-th character of both names until they aren't equal
+                if filename:sub(i, i) ~= filename_other:sub(i, i) then return i end
+            end
+            return 1
+        end, filenames)))
+    else
+        index = 1
+    end
+
+    -- Iterate backwards (since filename is reversed) until a "/" is found
+    -- in order to show a valid file path
+    while index <= #filename do
+        if filename:sub(index, index) == "/" then
+            index = index - 1
+            break
         end
-        filename = filename == "" and "[No Name]" or filename
-        return filename
+
+        index = index + 1
+    end
+
+    local unique_filename = string.reverse(string.sub(filename, 1, index))
+    local cwd = vim.fn.fnamemodify(vim.fn.getcwd(), ":t") .. "/"
+    local function startswith(str, prefix)
+        return string.sub(str, 1, string.len(prefix)) == prefix
+    end
+    if startswith(unique_filename, cwd) then
+        unique_filename = string.sub(unique_filename, string.len(cwd) + 1, string.len(unique_filename))
+    end
+    return unique_filename
+end
+
+local tabline_unique_filename = {
+    provider = function(self)
+        return get_unique_filename(self.filename)
     end,
     hl = function(self)
         return { bold = self.is_active or self.is_visible, italic = true }
     end,
 }
 
-local TablineFileFlags = {
+local tabline_file_flags = {
     {
         condition = function(self)
             return vim.api.nvim_buf_get_option(self.bufnr, "modified")
@@ -55,7 +121,7 @@ local TablineFileFlags = {
     },
 }
 
-local FileIcon = {
+local file_icon = {
     init = function(self)
         local filename = self.filename
         local extension = vim.fn.fnamemodify(filename, ":e")
@@ -70,7 +136,7 @@ local FileIcon = {
     end,
 }
 
-local TablineFileNameBlock = {
+local tabline_filename_block = {
     init = function(self)
         self.filename = vim.api.nvim_buf_get_name(self.bufnr)
     end,
@@ -103,13 +169,12 @@ local TablineFileNameBlock = {
         end,
         name = "heirline_tabline_buffer_callback",
     },
-    TablineBufnr,
-    FileIcon,
-    TablineFileName,
-    TablineFileFlags,
+    file_icon,
+    tabline_unique_filename,
+    tabline_file_flags,
 }
 
-local TablineCloseButton = {
+local tabline_close_button = {
     condition = function(self)
         -- return not vim.bo[self.bufnr].modified
         return not vim.api.nvim_buf_get_option(self.bufnr, "modified")
@@ -133,7 +198,7 @@ local TablineCloseButton = {
     },
 }
 
-local TablinePicker = {
+local tabline_picker = {
     condition = function(self)
         return self._show_picker
     end,
@@ -173,13 +238,23 @@ vim.keymap.set("n", "gbp", function()
     vim.cmd.redrawtabline()
 end)
 
-local TablineBufferBlock = utils.surround({ "", "" }, function(self)
-    if self.is_active then
-        return utils.get_highlight("TabLineSel").bg
-    else
-        return utils.get_highlight("TabLine").bg
-    end
-end, { TablinePicker, TablineFileNameBlock, TablineCloseButton })
+local tabline_buffer_block = {
+    hl = function(self)
+        if not self.is_active then
+            return "TabLine"
+        else
+            return "TabLineSel"
+        end
+    end,
+    -- condition = function (self)
+    --   return self.is_visible
+    -- end,
+    space,
+    tabline_picker,
+    tabline_filename_block,
+    tabline_close_button,
+    space,
+}
 
 local get_bufs = function()
     return vim.tbl_filter(function(bufnr)
@@ -209,105 +284,73 @@ vim.api.nvim_create_autocmd({ "VimEnter", "UIEnter", "BufAdd", "BufDelete" }, {
     end,
 })
 
-local BufferLine = utils.make_buflist(
-    TablineBufferBlock,
-    { provider = " ", hl = { fg = "gray" } },
-    { provider = " ", hl = { fg = "gray" } },
-    function()
-        return buflist_cache
-    end,
+local bufferline = utils.make_buflist(
+    tabline_buffer_block,
+    { provider = icons.ui.ArrowCircleLeft, hl = { fg = "gray" } },
+    { provider = icons.ui.ArrowCircleRight, hl = { fg = "gray" } },
+    function() return vim.t.bufs or {} end,
     false
 )
 
-local Tabpage = {
-    {
-        provider = function(self)
-            return " %" .. self.tabnr .. "T" .. self.tabnr .. " "
-        end,
-        hl = { bold = true },
-    },
-    {
-        provider = function(self)
-            local n = #vim.api.nvim_tabpage_list_wins(self.tabpage)
-            return n .. "%T "
-        end,
-        hl = { fg = "gray" },
-    },
-    hl = function(self)
-        if not self.is_active then
-            return "TabLine"
-        else
-            return "TabLineSel"
-        end
+local tab_page = {
+  {
+    provider = function(self)
+      return (self and self.tabnr) and "%" .. self.tabnr .. "T " .. self.tabnr .. " %T" or ""
+      -- return " %" .. self.tabnr .. "T" .. self.tabnr .. " "
     end,
-    update = { "TabNew", "TabClosed", "TabEnter", "TabLeave", "WinNew", "WinClosed" },
+    hl = function(self)
+      if not self.is_active then
+        return "TabLine"
+      else
+        return "TabLineSel"
+      end
+    end,
+  },
+  update = { "TabNew", "TabClosed", "TabEnter", "TabLeave", "WinNew", "WinClosed" },
 }
 
-local TabpageClose = {
-    provider = " %999X" .. icons.ui.Close .. "%X",
+local tab_page_close = {
+    provider = " " .. icons.ui.Close .. " ",
     hl = "TabLine",
+    on_click = {
+      callback = function() require("user.utils.buffer").close_tab() end,
+      name = "heirline_tabline_close_tab_callback",
+    },
 }
 
-local TabPages = {
+local tab_pages = {
     condition = function()
         return #vim.api.nvim_list_tabpages() >= 2
     end,
-    {
-        provider = "%=",
+    utils.make_tablist(tab_page),
+    tab_page_close,
+}
+
+local tabline_conditional_padding = {
+    static = {
+        pattern = {
+            filetype = { "aerial", "dapui_.", "dap%-repl", "neo%-tree", "NvimTree", "edgy", "calltree" },
+            buftype = { "nofile" }
+        }
     },
-    utils.make_tablist(Tabpage),
-    TabpageClose,
-}
-
-local TabLineOffset = {
     condition = function(self)
-        local win = vim.api.nvim_tabpage_list_wins(0)[1]
-        local bufnr = vim.api.nvim_win_get_buf(win)
-        self.winid = win
-
-        if vim.api.nvim_buf_get_option(bufnr, "filetype") == "neo-tree" then
-            self.title = "NeoTree"
-            return true
-        end
+        self.winid = vim.api.nvim_tabpage_list_wins(0)[1]
+        return status_utils.buffer_matches(
+            self.pattern,
+            vim.api.nvim_win_get_buf(self.winid)
+        )
     end,
+    -- Amount of padding is self-caltulated based on the opened panel.
     provider = function(self)
-        local title = self.title
-        local width = vim.api.nvim_win_get_width(self.winid)
-        local pad = math.ceil((width - #title) / 2)
-        return string.rep(" ", pad) .. title .. string.rep(" ", pad)
-    end,
-    hl = function(self)
-        if vim.api.nvim_get_current_win() == self.winid then
-            return "TablineSel"
-        else
-            return "Tabline"
-        end
+        return string.rep(" ", vim.api.nvim_win_get_width(self.winid) + 1)
     end,
 }
 
-vim.api.nvim_create_autocmd({ "VimEnter", "UIEnter", "BufAdd", "BufDelete" }, {
-    callback = function(args)
-        local counts = {}
-        local dupes = {}
-        local names = vim.tbl_map(function(bufnr)
-            return vim.fn.fnamemodify(vim.api.nvim_buf_get_name(bufnr), ":t")
-        end, get_bufs())
-        for _, name in ipairs(names) do
-            counts[name] = (counts[name] or 0) + 1
-        end
-        for name, count in pairs(counts) do
-            if count > 1 then
-                dupes[name] = true
-            end
-        end
-        require("heirline").tabline.dupes = dupes
-    end,
-})
-
-local TabLine = {
-    TabLineOffset,
-    BufferLine,
-    TabPages,
+local tabline = {
+  tabline_conditional_padding,
+  bufferline,
+  fill,
+  tab_pages,
 }
 
-return TabLine
+return tabline

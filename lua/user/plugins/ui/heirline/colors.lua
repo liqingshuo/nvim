@@ -19,13 +19,19 @@ return function()
     yellow = "#e5c07b",
     bright_yellow = "#ebae34",
   }
-  local colors = require("taichi").get_colors()
+  local colors = require("onelight").get_colors()
   return {
     normal = colors.ui.cyan,
     insert = colors.ui.green,
     command = colors.ui.orange,
     visual = colors.ui.purple,
     directory = colors.ui.blue,
+    branch = colors.ui.orange,
+    diff_added = colors.syntax.green,
+    diff_removed = colors.syntax.red,
+    diff_changed = colors.syntax.blue,
+    lsp = colors.ui.green,
+    ts = colors.ui.blue,
     fg = colors.ui.text,
     bg = colors.ui.statusline,
   }  

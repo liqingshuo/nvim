@@ -1,12 +1,12 @@
 return {
   {
-    dir = "~/git/taichi",
+    dir = "~/git/onelight",
     lazy = false,
     config = true,
     priority = 1000,
     config = function ()
-      require("taichi").setup()
-      vim.cmd([[colorscheme taichi]])
+      require("onelight").setup()
+      vim.cmd([[colorscheme onelight]])
     end
   },
 }

@@ -14,7 +14,7 @@ local vim_mode = {
   init = function(self)
     local modes = require("user.plugins.ui.heirline.env").modes
     local mode = vim.fn.mode(1)
-    self.mode_text = modes[mode][1]
+    self.mode_text = ""
     self.mode_color = modes[mode][2]
   end,
   update = {
@@ -25,7 +25,7 @@ local vim_mode = {
     end),
   },
   provider = function(self)
-    return status_utils.stylize("%2(" .. self.mode_text .. "%)", { separator = { left = " ", right = " " } })
+    return status_utils.stylize("%1(" .. self.mode_text .. "%)")
   end,
   hl = function(self)
     return { bg = self.mode_color, fg = "bg" }
@@ -37,16 +37,10 @@ local work_dir = {
     self.icon = icons.ui.FolderClosed
     self.cwd = vim.fn.fnamemodify(vim.fn.getcwd(), ":~")
   end,
-  hl = { fg = "directory", },
-  flexible = 10,
+  hl = { fg = "directory", bold = true, },
   {
     provider = function (self)
-      return status_utils.stylize(self.cwd, { icon = self.icon, })
-    end
-  },
-  {
-    provider = function (self)
-      return status_utils.stylize(vim.fn.fnamemodify(self.cwd, ":t"), { icon = self.icon, })
+      return status_utils.stylize(vim.fn.fnamemodify(self.cwd, ":t"), { icon = self.icon, separator = { left = " ", right = " " } })
     end
   }
 }
@@ -55,14 +49,53 @@ local git_branch = {
   init = function (self)
     self.branch = vim.b.gitsigns_head
   end,
-  condition = conditions.is_git_repo,
-  update = { "User", pattern = "GitSignsUpdate" },
   {
     provider = function (self)
-      print("git_branch: ", self.branch)
-      return status_utils.stylize(self.branch, { icon = icons.git.Branch, separator = { left = " ", right = " " } })
+      return status_utils.stylize(self.branch, { icon = icons.git.Branch, })
     end,
+    hl = { fg = "branch", bold = true, },
   } 
+}
+
+local git_diff = {
+  init = function (self)
+    self.status_dict = vim.b.gitsigns_status_dict
+  end,
+  -- added
+  {
+    provider = function (self)
+      if self.status_dict.added == 0 then return "" end
+      return status_utils.stylize(self.status_dict.added, { icon = icons.git.FileAdd, separator = { left = " "} })
+    end,
+    hl = { fg = "diff_added", }
+  },
+  -- changed
+  {
+    provider = function (self)
+      if self.status_dict.changed == 0 then return "" end
+      return status_utils.stylize(self.status_dict.changed, { icon = icons.git.FileChange, separator = { left = " "} })
+    end,
+    hl = { fg = "diff_changed", }
+  },
+  -- removed
+  {
+    provider = function (self)
+      if self.status_dict.removed == 0 then return "" end
+      return status_utils.stylize(self.status_dict.removed, { icon = icons.git.FileDeleted, separator = { left = " "} })
+    end,
+    hl = { fg = "diff_removed", }
+  },
+  -- space
+  space,
+}
+
+local git = {
+  condition = conditions.is_git_repo,
+  update = { "User", pattern = "GitSignsUpdate" },
+  space,
+  git_branch,
+  git_diff,
+  space,
 }
 
 local file_info = {
@@ -91,39 +124,10 @@ local file_info = {
   space,
 }
 
-local git_diff = {
-  init = function (self)
-    self.status_dict = vim.b.gitsigns_status_dict
-  end,
-  condition = conditions.is_git_repo,
-  update = { "User", pattern = "GitSignsUpdate" },
-  -- added
-  {
-    provider = function (self)
-      if self.status_dict.added == 0 then return "" end
-      return status_utils.stylize(self.status_dict.added, { icon = icons.git.FileAdd, separator = { left = " "} })
-    end
-  },
-  -- changed
-  {
-    provider = function (self)
-      if self.status_dict.changed == 0 then return "" end
-      return status_utils.stylize(self.status_dict.changed, { icon = icons.git.FileChange, separator = { left = " "} })
-    end
-  },
-  -- removed
-  {
-    provider = function (self)
-      if self.status_dict.removed == 0 then return "" end
-      return status_utils.stylize(self.status_dict.removed, { icon = icons.git.FileDeleted, separator = { left = " "} })
-    end
-  },
-  -- space
-  space,
-}
 
 local cmd_info = {
   condition = function() return vim.opt.cmdheight:get() == 0 end,
+  fallthrough = false,
   -- macro_recording
   {
     condition = function ()
@@ -165,9 +169,10 @@ local cmd_info = {
     condition = function ()
       return vim.opt.showcmdloc:get() == "statusline"
     end,
-    provider = function (self)
-      return status_utils.stylize(("%%%d.%d(%%S%%)"):format(0, 5), { separator = { left = " " } })
-    end
+    -- provider = function (self)
+    --   return status_utils.stylize(("%%%d.%d(%%S%%)"):format(0, 5), { separator = { left = " " } })
+    -- end
+    provider = "%3.5(%S%)",
   }
 }
 
@@ -185,8 +190,9 @@ local lsp = {
       table.insert(names, server.name)
     end
     return status_utils.stylize(table.concat(names, " "),
-                                { icon = icons.ui.ActiveLSP, separator = { left = " ", right = " " } } ) 
-  end
+                                { icon = icons.ui.Setting, separator = { left = " ", right = " " } } ) 
+  end,
+  hl = { fg = "lsp", }
 }
 
 local treesitter = {
@@ -199,7 +205,8 @@ local treesitter = {
   update = { "OptionSet", pattern = "syntax" },
   provider = function (self)
     return status_utils.stylize("TS", { icon = icons.ui.ActiveTS, separator = { left = " ", right = " " } }) 
-  end
+  end, 
+  hl = { fg = "ts", }
 }
 
 local nav = {
@@ -234,13 +241,14 @@ return {
   vim_mode,
   space,
   work_dir,
-  git_branch,
-  file_info,
-  git_diff,
+  git,
+  -- file_info,
   fill,
   cmd_info,
   fill,
   lsp,
   treesitter,
-  nav
+  nav,
+  space,
+  vim_mode,
 }

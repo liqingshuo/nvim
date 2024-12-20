@@ -1,6 +1,7 @@
 local M = {}
 
-extend_tbl = require("user.utils").extend_tbl
+local extend_tbl = require("user.utils").extend_tbl
+local env = require("user.plugins.ui.heirline.env")
 
 --- Add left and/or right padding to a string
 ---@param str string the string to add padding to
@@ -24,6 +25,18 @@ function M.stylize(str, opts)
   if not str or str == "" then return "" end
   local text = opts.icon ~= "" and opts.icon .. ' ' .. str or str
   return opts.separator.left .. text .. opts.separator.right
+end
+
+--- A condition function if the buffer filetype,buftype,bufname match a pattern.
+---@param patterns table the table of patterns to match.
+---@param bufnr number of the buffer to match (Default: 0 [current]).
+---@return boolean # whether or not LSP is attached.
+-- @usage local heirline_component = { provider = "Example Provider", condition = function() return require("heirline-components.core").condition.buffer_matches { buftype = { "terminal" } } end }
+function M.buffer_matches(patterns, bufnr)
+  for kind, pattern_list in pairs(patterns) do
+    if env.buf_matchers[kind](pattern_list, bufnr) then return true end
+  end
+  return false
 end
 
 

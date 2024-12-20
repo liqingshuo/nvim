@@ -82,7 +82,8 @@ return {
     event = { "BufReadPre", "BufNewFile" },
     opts = {
       attach_mode = "global",
-      backends = { "lsp", "treesitter", "markdown", "man" },
+      -- backends = { "lsp", "treesitter", "markdown", "man" },
+      backends = { "treesitter", "lsp", "markdown", "man" },
       disable_max_lines = vim.g.max_file.lines,
       disable_max_size = vim.g.max_file.size,
       layout = { min_width = 28 },

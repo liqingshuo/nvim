@@ -27,6 +27,9 @@ keymap("n", "k", "gk", opts)
 -- fast line move
 keymap("n", "J", "5j", term_opts)
 keymap("n", "K", "5k", term_opts)
+-- nav buffers
+keymap("n", "H", ":lua require('user.utils.buffer').nav(-1)<CR>", term_opts)
+keymap("n", "L", ":lua require('user.utils.buffer').nav(1)<CR>", term_opts)
 -- mark when search
 keymap("n", "/", "ms/", nore_opts)
 keymap("n", "?", "ms?", nore_opts)

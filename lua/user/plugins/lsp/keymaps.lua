@@ -11,8 +11,8 @@ function M.on_attach(client, buffer)
   self:map("<leader>la", "Lspsaga code_action", { desc = "Code Action", mode = { "n", "v" }, has = "codeAction" })
 
   self:map("<leader>lr", "IncRename", { expr = true, desc = "Rename", has = "rename" })
-  self:map("<leader>ls", require("telescope.builtin").lsp_document_symbols, { desc = "Document Symbols" })
-  self:map("<leader>lS", require("telescope.builtin").lsp_dynamic_workspace_symbols, { desc = "Workspace Symbols" })
+  -- self:map("<leader>ls", require("telescope.builtin").lsp_document_symbols, { desc = "Document Symbols" })
+  -- self:map("<leader>lS", require("telescope.builtin").lsp_dynamic_workspace_symbols, { desc = "Workspace Symbols" })
   self:map("<leader>lw", require("user.plugins.lsp.utils").toggle_diagnostics, { desc = "Toggle Inline Diagnostics" })
 end
 

@@ -84,7 +84,7 @@ return {
     ChevronShortRight = "",
     ChevronShortUp = "",
     Circle = "",
-    Close = "",
+    Close = "󰅖",
     CloudDownload = "",
     Code = "",
     Comment = "",
@@ -141,6 +141,7 @@ return {
     MacroRecording = "",
     ActiveLSP = "",
     ActiveTS = "",
+    Setting = '',
   },
   diagnostics = {
     BoldError = "",

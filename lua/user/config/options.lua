@@ -25,7 +25,7 @@ vim.opt.foldenable = false                                       -- when off, al
 vim.opt.fixendofline = false                                     -- don't add newline at the end of file
 vim.opt.background = 'light'                                     -- background color
 vim.opt.clipboard = "unnamedplus"                                -- allows neovim to access the system clipboard
-vim.opt.cmdheight = 1                                            -- more space in the neovim command line for displaying messages
+vim.opt.cmdheight = 0                                            -- more space in the neovim command line for displaying messages
 vim.opt.completeopt = { "menuone", "noselect" }                  -- mostly just for cmp
 vim.opt.conceallevel = 0                                         -- so that `` is visible in markdown files
 vim.opt.fileencoding = "utf-8"                                   -- the encoding written to a file
@@ -57,6 +57,10 @@ vim.opt.showcmdloc = 'statusline'                               -- show cmd on s
 -- leader key
 vim.keymap.set("n", ",", ";", { silent = true })
 vim.keymap.set({ "n", "v" }, ";", "<Nop>", { silent = true })
+
 vim.g.mapleader = ";"
 vim.g.maplocalleader = " "
 vim.g.max_file = { size = 100 * 1024, lines = 10000 }
+
+-- tab
+vim.t.bufs = vim.t.bufs or vim.api.nvim_list_bufs()
